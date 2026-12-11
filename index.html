@@ -127,13 +127,60 @@
     }
     .controls-row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 0.85rem;
       margin-bottom: 1rem;
     }
+    .metric-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+    .metric-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.42rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: #fff;
+      margin: 0;
+    }
+    .metric-chip input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+      cursor: pointer;
+    }
+    .metric-chip.selected {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 1rem;
+      margin-top: 0.75rem;
+    }
+    .chart-box {
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 0.85rem;
+      background: #fcfcfd;
+    }
+    .chart-box-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin: 0 0 0.5rem;
+      color: var(--text);
+    }
     .chart-wrap {
       position: relative;
-      height: 290px;
+      height: 230px;
       width: 100%;
     }
     .entry-list {
@@ -267,19 +314,19 @@
   <div class="container">
     <header>
       <h1>Mi Diario de Entrenamiento</h1>
-      <p>Registra sesiones y peso del día, revisa el gráfico y consulta tu cuadrícula de récords.</p>
+      <p>Registra sesiones y peso del día, visualiza hasta 5 gráficos a la vez y consulta tu cuadrícula de récords.</p>
     </header>
 
     <nav class="tabs" role="tablist">
       <button id="tabBtnDiario" class="tab-btn active" role="tab" onclick="cambiarPestana('diario')">
-        Diario y Gráfico
+        Diario y Gráficos
       </button>
       <button id="tabBtnRecords" class="tab-btn" role="tab" onclick="cambiarPestana('records')">
         Récords Históricos
       </button>
     </nav>
 
-    <!-- PESTAÑA 1: DIARIO Y GRÁFICO -->
+    <!-- PESTAÑA 1: DIARIO Y GRÁFICOS -->
     <section id="panelDiario" class="tab-panel active">
       <div class="card">
         <h2>Nuevo registro de entrenamiento</h2>
@@ -349,32 +396,20 @@
       </div>
 
       <div class="card">
-        <h2>Evolución de métrica clave</h2>
+        <h2>Gráficos de métricas clave (de 1 a 5)</h2>
         <div class="controls-row">
-          <div>
-            <label for="filtroMetrica">Métrica a graficar</label>
-            <select id="filtroMetrica" onchange="actualizarVista()">
-              <option value="1RM">1RM</option>
-              <option value="3RM">3RM</option>
-              <option value="5RM">5RM</option>
-              <option value="10RM">10RM</option>
-              <option value="Max reps">Max reps</option>
-              <option value="Peso corporal">Peso corporal</option>
-              <option value="Volumen total">Volumen total</option>
-              <option value="Distancia">Distancia</option>
-              <option value="Duración">Duración</option>
-            </select>
-          </div>
           <div>
             <label for="filtroEjercicio">Filtrar por ejercicio</label>
             <select id="filtroEjercicio" onchange="actualizarVista()">
               <option value="__ALL__">Todos los ejercicios</option>
             </select>
           </div>
+          <div>
+            <label>Métricas seleccionadas (<span id="contadorMetricas">1</span>/5)</label>
+            <div id="contenedorSelectorMetricas" class="metric-checks"></div>
+          </div>
         </div>
-        <div class="chart-wrap">
-          <canvas id="graficoMetricas"></canvas>
-        </div>
+        <div id="contenedorGraficos" class="charts-grid"></div>
       </div>
 
       <div class="card">
@@ -412,7 +447,19 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const STORAGE_KEY = "diario_entrenamientos_v5";
+    const STORAGE_KEY = "diario_entrenamientos_oficial";
+    const MAX_METRICAS_GRAFICO = 5;
+    const METRICAS_DISPONIBLES = [
+      "1RM",
+      "3RM",
+      "5RM",
+      "10RM",
+      "Max reps",
+      "Peso corporal",
+      "Volumen total",
+      "Distancia",
+      "Duración"
+    ];
     const EJERCICIOS_BASE = [
       "Sentadilla trasera",
       "Sentadilla frontal",
@@ -431,12 +478,10 @@
       "Dominadas"
     ];
     const METRICAS_RECORD = ["1RM", "3RM", "5RM", "10RM", "Max reps"];
-
-    // Puedes añadir aquí récords de años anteriores si quieres dejarlos fijos en el código:
-    // { id: "hist-1", fecha: "2024-05-10", pesoCorporal: 80, ejercicio: "Sentadilla trasera", metrica: "1RM", valor: 140, unidad: "kg", notas: "" }
     const RECORDS_INICIALES = [];
 
-    let grafico = null;
+    let metricasSeleccionadas = ["1RM"];
+    let graficosActivos = [];
 
     function obtenerRegistros() {
       let guardados = [];
@@ -464,317 +509,3 @@
 
     function cambiarPestana(pestana) {
       const esDiario = pestana === "diario";
-      document.getElementById("tabBtnDiario").classList.toggle("active", esDiario);
-      document.getElementById("tabBtnRecords").classList.toggle("active", !esDiario);
-      document.getElementById("panelDiario").classList.toggle("active", esDiario);
-      document.getElementById("panelRecords").classList.toggle("active", !esDiario);
-      if (!esDiario) {
-        renderRecords();
-      } else if (grafico) {
-        grafico.resize();
-      }
-    }
-
-    function manejarCambioEjercicio() {
-      const sel = document.getElementById("ejercicioSelect").value;
-      const wrapCustom = document.getElementById("wrapEjercicioCustom");
-      const inputCustom = document.getElementById("ejercicioCustom");
-      const esCustom = sel === "__CUSTOM__";
-      wrapCustom.style.display = esCustom ? "block" : "none";
-      inputCustom.required = esCustom;
-    }
-
-    function obtenerNombreEjercicioFormulario() {
-      const sel = document.getElementById("ejercicioSelect").value;
-      if (sel === "__CUSTOM__") {
-        return document.getElementById("ejercicioCustom").value.trim();
-      }
-      return sel.trim();
-    }
-
-    function autocompletarUnidad() {
-      const metrica = document.getElementById("metrica").value;
-      const unidadInput = document.getElementById("unidad");
-      if (metrica === "Max reps") {
-        unidadInput.value = "reps";
-      } else if (metrica === "Distancia") {
-        unidadInput.value = "km";
-      } else if (metrica === "Duración") {
-        unidadInput.value = "min";
-      } else {
-        unidadInput.value = "kg";
-      }
-    }
-
-    function construirMatrizRecords(registros) {
-      const matriz = {};
-
-      for (const ej of EJERCICIOS_BASE) {
-        matriz[ej.toLowerCase()] = {
-          ejercicio: ej,
-          celdas: {}
-        };
-      }
-
-      for (const r of registros) {
-        const ejLimpio = r.ejercicio.trim();
-        const claveEj = ejLimpio.toLowerCase();
-        if (!matriz[claveEj]) {
-          matriz[claveEj] = {
-            ejercicio: ejLimpio,
-            celdas: {}
-          };
-        }
-
-        if (METRICAS_RECORD.includes(r.metrica)) {
-          const actual = matriz[claveEj].celdas[r.metrica];
-          if (!actual || r.valor > actual.valor) {
-            const tienePeso = typeof r.pesoCorporal === "number" && !Number.isNaN(r.pesoCorporal) && r.pesoCorporal > 0;
-            const esKg = (r.unidad || "").trim().toLowerCase() === "kg";
-            const ratioBw = tienePeso && esKg ? (r.valor / r.pesoCorporal).toFixed(2) : null;
-
-            matriz[claveEj].celdas[r.metrica] = {
-              valor: r.valor,
-              unidad: r.unidad,
-              fecha: r.fecha,
-              ratioBw
-            };
-          }
-        }
-      }
-
-      return Object.values(matriz);
-    }
-
-    function guardarRegistro(e) {
-      e.preventDefault();
-      const fecha = document.getElementById("fecha").value;
-      const pesoCorporalRaw = document.getElementById("pesoCorporal").value.trim();
-      const pesoCorporal = pesoCorporalRaw !== "" ? parseFloat(pesoCorporalRaw) : null;
-      const ejercicio = obtenerNombreEjercicioFormulario();
-      const metrica = document.getElementById("metrica").value;
-      const valor = parseFloat(document.getElementById("valor").value);
-      const unidad = document.getElementById("unidad").value.trim() || "";
-      const notas = document.getElementById("notas").value.trim();
-
-      if (!fecha || !ejercicio || Number.isNaN(valor)) return;
-      if (pesoCorporal !== null && Number.isNaN(pesoCorporal)) return;
-
-      const registros = obtenerRegistros();
-      const matrizPrevia = construirMatrizRecords(registros);
-      const filaPrevia = matrizPrevia.find(x => x.ejercicio.toLowerCase() === ejercicio.toLowerCase());
-      const recordPrevio = filaPrevia?.celdas?.[metrica];
-
-      registros.push({
-        id: Date.now().toString(),
-        fecha,
-        pesoCorporal,
-        ejercicio,
-        metrica,
-        valor,
-        unidad,
-        notas
-      });
-      guardarRegistros(registros);
-
-      document.getElementById("filtroMetrica").value = metrica;
-      document.getElementById("valor").value = "";
-      document.getElementById("notas").value = "";
-      if (document.getElementById("ejercicioSelect").value === "__CUSTOM__") {
-        document.getElementById("ejercicioCustom").value = "";
-      }
-
-      actualizarVista();
-
-      if (METRICAS_RECORD.includes(metrica) && (!recordPrevio || valor > recordPrevio.valor)) {
-        mostrarAviso(`¡Nuevo récord en ${ejercicio} (${metrica}): ${valor} ${unidad}!`);
-      } else {
-        mostrarAviso("Entrenamiento guardado en el diario.");
-      }
-    }
-
-    function borrarRegistro(id) {
-      const filtrados = obtenerRegistros().filter(r => r.id !== id);
-      guardarRegistros(filtrados);
-      actualizarVista();
-      mostrarAviso("Registro eliminado.");
-    }
-
-    function actualizarFiltrosEjercicios(registros) {
-      const selectFiltro = document.getElementById("filtroEjercicio");
-      const valorActual = selectFiltro.value;
-
-      const extras = registros
-        .map(r => r.ejercicio.trim())
-        .filter(ej => !EJERCICIOS_BASE.some(base => base.toLowerCase() === ej.toLowerCase()));
-
-      const todos = [...EJERCICIOS_BASE, ...new Set(extras)];
-
-      selectFiltro.innerHTML = '<option value="__ALL__">Todos los ejercicios</option>';
-      for (const ej of todos) {
-        const opt = document.createElement("option");
-        opt.value = ej;
-        opt.textContent = ej;
-        selectFiltro.appendChild(opt);
-      }
-
-      if ([...selectFiltro.options].some(o => o.value === valorActual)) {
-        selectFiltro.value = valorActual;
-      } else {
-        selectFiltro.value = "__ALL__";
-      }
-    }
-
-    function renderGrafico(registros) {
-      const metricaElegida = document.getElementById("filtroMetrica").value;
-      const ejercicioElegido = document.getElementById("filtroEjercicio").value;
-
-      let labels = [];
-      let datos = [];
-      let labelDataset = "";
-
-      if (metricaElegida === "Peso corporal") {
-        const conPeso = registros
-          .filter(r => typeof r.pesoCorporal === "number" && !Number.isNaN(r.pesoCorporal))
-          .sort((a, b) => a.fecha.localeCompare(b.fecha));
-        labels = conPeso.map(r => r.fecha);
-        datos = conPeso.map(r => r.pesoCorporal);
-        labelDataset = "Peso del día (kg)";
-      } else {
-        const filtrados = registros
-          .filter(r => r.metrica === metricaElegida)
-          .filter(
-            r =>
-              ejercicioElegido === "__ALL__" ||
-              r.ejercicio.trim().toLowerCase() === ejercicioElegido.toLowerCase()
-          )
-          .sort((a, b) => a.fecha.localeCompare(b.fecha));
-
-        labels = filtrados.map(r =>
-          ejercicioElegido === "__ALL__" ? `${r.fecha} (${r.ejercicio})` : r.fecha
-        );
-        datos = filtrados.map(r => r.valor);
-        const unidadTexto = filtrados[0]?.unidad || "";
-        labelDataset = `${metricaElegida}${unidadTexto ? ` (${unidadTexto})` : ""}`;
-      }
-
-      const ctx = document.getElementById("graficoMetricas").getContext("2d");
-      if (grafico) {
-        grafico.destroy();
-      }
-
-      grafico = new Chart(ctx, {
-        type: "line",
-        data: {
-          labels,
-          datasets: [
-            {
-              label: labelDataset,
-              data: datos,
-              borderColor: "#1d4ed8",
-              backgroundColor: "rgba(29, 78, 216, 0.14)",
-              borderWidth: 2.5,
-              pointRadius: 4,
-              fill: true,
-              tension: 0.25
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: true }
-          },
-          scales: {
-            y: { beginAtZero: false }
-          }
-        }
-      });
-    }
-
-    function escaparHTML(str) {
-      const div = document.createElement("div");
-      div.textContent = str;
-      return div.innerHTML;
-    }
-
-    function renderEntradas(registros) {
-      const contenedor = document.getElementById("listaEntradas");
-      if (registros.length === 0) {
-        contenedor.innerHTML = '<p class="empty">Todavía no has guardado ningún entrenamiento.</p>';
-        return;
-      }
-
-      const ordenados = [...registros].sort(
-        (a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id))
-      );
-
-      contenedor.innerHTML = ordenados
-        .map(
-          r => `
-          <div class="entry-item">
-            <div>
-              <strong>${escaparHTML(r.ejercicio)}</strong>
-              <span class="badge">${escaparHTML(r.metrica)}: ${r.valor} ${escaparHTML(r.unidad)}</span>
-              ${
-                typeof r.pesoCorporal === "number" && !Number.isNaN(r.pesoCorporal)
-                  ? `<span class="badge-bw">Peso día: ${r.pesoCorporal} kg</span>`
-                  : ""
-              }
-              <div class="entry-meta">Fecha: ${escaparHTML(r.fecha)}</div>
-              ${r.notas ? `<div class="entry-notes">${escaparHTML(r.notas)}</div>` : ""}
-            </div>
-            <button class="danger-sm" onclick="borrarRegistro('${escaparHTML(String(r.id))}')">Borrar</button>
-          </div>
-        `
-        )
-        .join("");
-    }
-
-    function renderRecords() {
-      const tbody = document.getElementById("cuerpoRecordsExcel");
-      if (!tbody) return;
-
-      const filas = construirMatrizRecords(obtenerRegistros());
-
-      tbody.innerHTML = filas
-        .map(fila => {
-          const celdasHTML = METRICAS_RECORD.map(col => {
-            const dato = fila.celdas[col];
-            if (!dato) {
-              return `<td class="cell-empty">—</td>`;
-            }
-            return `
-              <td class="cell-record">
-                ${dato.valor} ${escaparHTML(dato.unidad)}
-                <span class="record-date-sub">${escaparHTML(dato.fecha)}</span>
-                ${dato.ratioBw ? `<span class="record-bw-sub">${dato.ratioBw}x peso corporal</span>` : ""}
-              </td>
-            `;
-          }).join("");
-
-          return `
-            <tr>
-              <td><strong>${escaparHTML(fila.ejercicio)}</strong></td>
-              ${celdasHTML}
-            </tr>
-          `;
-        })
-        .join("");
-    }
-
-    function actualizarVista() {
-      const registros = obtenerRegistros();
-      actualizarFiltrosEjercicios(registros);
-      renderGrafico(registros);
-      renderEntradas(registros);
-      renderRecords();
-    }
-
-    document.getElementById("fecha").value = new Date().toISOString().slice(0, 10);
-    autocompletarUnidad();
-    actualizarVista();
-  </script>
-</body>
-</html>
