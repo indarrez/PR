@@ -116,6 +116,16 @@
       font-size: 0.95rem;
       cursor: pointer;
     }
+    button.secondary {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
     button.danger-sm {
       background: transparent;
       color: #dc2626;
@@ -125,46 +135,62 @@
       font-size: 0.8rem;
       cursor: pointer;
     }
-    .controls-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 0.85rem;
-      margin-bottom: 1rem;
+    button.icon-remove {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      width: 28px;
+      height: 28px;
+      font-size: 0.95rem;
+      line-height: 1;
+      cursor: pointer;
     }
-    .metric-checks {
+    button.icon-remove:hover {
+      color: #dc2626;
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+    .builder-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) auto;
+      gap: 0.75rem;
+      align-items: end;
+      margin-bottom: 0.85rem;
+    }
+    .active-combos {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 0.25rem;
+      gap: 0.45rem;
+      margin-bottom: 1rem;
     }
-    .metric-chip {
+    .combo-pill {
       display: inline-flex;
       align-items: center;
-      gap: 0.4rem;
-      padding: 0.42rem 0.72rem;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      background: #fff;
-      margin: 0;
-    }
-    .metric-chip input[type="checkbox"] {
-      width: auto;
-      margin: 0;
-      cursor: pointer;
-    }
-    .metric-chip.selected {
+      gap: 0.45rem;
       background: var(--primary-soft);
-      border-color: var(--primary);
       color: var(--primary);
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      padding: 0.3rem 0.65rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .combo-pill button {
+      background: none;
+      border: none;
+      color: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+      font-size: 0.9rem;
+      line-height: 1;
     }
     .charts-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
       gap: 1rem;
-      margin-top: 0.75rem;
+      margin-top: 0.5rem;
     }
     .chart-box {
       border: 1px solid var(--card-border);
@@ -172,10 +198,17 @@
       padding: 0.85rem;
       background: #fcfcfd;
     }
+    .chart-box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
     .chart-box-title {
       font-size: 0.92rem;
       font-weight: 700;
-      margin: 0 0 0.5rem;
+      margin: 0;
       color: var(--text);
     }
     .chart-wrap {
@@ -324,7 +357,7 @@
   <div class="container">
     <header>
       <h1>Mi Diario de Entrenamiento</h1>
-      <p>Registra sesiones en el diario, analiza tu evolución en progreso y consulta tus récords.</p>
+      <p>Registra sesiones en el diario, combina ejercicio y métrica en progreso y consulta tus récords.</p>
     </header>
 
     <nav class="tabs" role="tablist">
@@ -414,22 +447,29 @@
       </div>
     </section>
 
-    <!-- PESTAÑA 2: PROGRESO (GRÁFICOS) -->
+    <!-- PESTAÑA 2: PROGRESO (GRÁFICOS COMBINADOS) -->
     <section id="panelProgreso" class="tab-panel">
       <div class="card">
-        <h2>Gráficos por métrica (elige de 1 a 5)</h2>
-        <div class="controls-row">
+        <h2>Gráficos combinados de ejercicio y métrica (hasta 5)</h2>
+        <div class="builder-row">
           <div>
-            <label for="filtroEjercicio">Variable / Ejercicio</label>
-            <select id="filtroEjercicio" onchange="actualizarVista()">
+            <label for="nuevoEjercicioGrafico">Ejercicio</label>
+            <select id="nuevoEjercicioGrafico">
               <option value="__ALL__">Todos los ejercicios</option>
             </select>
           </div>
           <div>
-            <label>Métricas a mostrar (<span id="contadorMetricas">1</span>/5)</label>
-            <div id="contenedorSelectorMetricas" class="metric-checks"></div>
+            <label for="nuevaMetricaGrafico">Métrica</label>
+            <select id="nuevaMetricaGrafico"></select>
+          </div>
+          <div>
+            <button type="button" class="secondary" onclick="agregarCombinacionGrafico()">
+              + Añadir gráfico (<span id="contadorGraficos">3</span>/5)
+            </button>
           </div>
         </div>
+
+        <div id="listaCombinacionesActivas" class="active-combos"></div>
         <div id="contenedorGraficos" class="charts-grid"></div>
       </div>
     </section>
@@ -464,7 +504,7 @@
 
   <script>
     const STORAGE_KEY = "diario_entrenamientos_oficial";
-    const MAX_METRICAS_GRAFICO = 5;
+    const MAX_GRAFICOS = 5;
     const METRICAS_DISPONIBLES = [
       "1RM",
       "3RM",
@@ -496,7 +536,11 @@
     const METRICAS_RECORD = ["1RM", "3RM", "5RM", "10RM", "Max reps"];
     const RECORDS_INICIALES = [];
 
-    let metricasSeleccionadas = ["1RM"];
+    let combinacionesGraficos = [
+      { ejercicio: "Sentadilla trasera", metrica: "1RM" },
+      { ejercicio: "Dominadas", metrica: "3RM" },
+      { ejercicio: "Peso muerto", metrica: "5RM" }
+    ];
     let graficosActivos = [];
 
     function obtenerRegistros() {
@@ -575,47 +619,67 @@
       }
     }
 
-    function renderSelectorMetricas() {
-      const cont = document.getElementById("contenedorSelectorMetricas");
-      document.getElementById("contadorMetricas").textContent = String(metricasSeleccionadas.length);
-      cont.innerHTML = "";
+    function poblarSelectoresConstructor(registros) {
+      const selEj = document.getElementById("nuevoEjercicioGrafico");
+      const selMet = document.getElementById("nuevaMetricaGrafico");
+      const ejPrevio = selEj.value;
+      const metPrevio = selMet.value;
 
-      for (const metrica of METRICAS_DISPONIBLES) {
-        const activa = metricasSeleccionadas.includes(metrica);
-        const labelEl = document.createElement("label");
-        labelEl.className = `metric-chip ${activa ? "selected" : ""}`;
+      const extras = registros
+        .map(r => r.ejercicio.trim())
+        .filter(ej => !EJERCICIOS_BASE.some(base => base.toLowerCase() === ej.toLowerCase()));
+      const todosEj = [...EJERCICIOS_BASE, ...new Set(extras)];
 
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = activa;
-        checkbox.addEventListener("change", () => {
-          if (checkbox.checked) {
-            if (metricasSeleccionadas.includes(metrica)) return;
-            if (metricasSeleccionadas.length >= MAX_METRICAS_GRAFICO) {
-              checkbox.checked = false;
-              mostrarAviso(`Solo puedes elegir hasta ${MAX_METRICAS_GRAFICO} métricas a la vez.`);
-              return;
-            }
-            metricasSeleccionadas.push(metrica);
-          } else {
-            if (metricasSeleccionadas.length <= 1) {
-              checkbox.checked = true;
-              mostrarAviso("Debes mantener al menos 1 métrica seleccionada.");
-              return;
-            }
-            metricasSeleccionadas = metricasSeleccionadas.filter(m => m !== metrica);
-          }
-          renderSelectorMetricas();
-          renderGraficos(obtenerRegistros());
-        });
-
-        const span = document.createElement("span");
-        span.textContent = metrica;
-
-        labelEl.appendChild(checkbox);
-        labelEl.appendChild(span);
-        cont.appendChild(labelEl);
+      selEj.innerHTML = '<option value="__ALL__">Todos los ejercicios</option>';
+      for (const ej of todosEj) {
+        const opt = document.createElement("option");
+        opt.value = ej;
+        opt.textContent = ej;
+        selEj.appendChild(opt);
       }
+      if ([...selEj.options].some(o => o.value === ejPrevio)) {
+        selEj.value = ejPrevio;
+      }
+
+      selMet.innerHTML = "";
+      for (const m of METRICAS_DISPONIBLES) {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        selMet.appendChild(opt);
+      }
+      if ([...selMet.options].some(o => o.value === metPrevio)) {
+        selMet.value = metPrevio;
+      }
+    }
+
+    function agregarCombinacionGrafico() {
+      if (combinacionesGraficos.length >= MAX_GRAFICOS) {
+        mostrarAviso(`Puedes mostrar hasta ${MAX_GRAFICOS} gráficos a la vez. Quita uno para añadir otro.`);
+        return;
+      }
+      const ejercicio = document.getElementById("nuevoEjercicioGrafico").value;
+      const metrica = document.getElementById("nuevaMetricaGrafico").value;
+
+      const yaExiste = combinacionesGraficos.some(
+        c => c.ejercicio.toLowerCase() === ejercicio.toLowerCase() && c.metrica === metrica
+      );
+      if (yaExiste) {
+        mostrarAviso("Esa combinación ya está visible en los gráficos.");
+        return;
+      }
+
+      combinacionesGraficos.push({ ejercicio, metrica });
+      renderCombinacionesYgraficos(obtenerRegistros());
+    }
+
+    function quitarCombinacionGrafico(indice) {
+      if (combinacionesGraficos.length <= 1) {
+        mostrarAviso("Debes mantener al menos 1 gráfico en pantalla.");
+        return;
+      }
+      combinacionesGraficos.splice(indice, 1);
+      renderCombinacionesYgraficos(obtenerRegistros());
     }
 
     function construirMatrizRecords(registros) {
@@ -689,8 +753,11 @@
       });
       guardarRegistros(registros);
 
-      if (!metricasSeleccionadas.includes(metrica) && metricasSeleccionadas.length < MAX_METRICAS_GRAFICO) {
-        metricasSeleccionadas.push(metrica);
+      const yaIncluida = combinacionesGraficos.some(
+        c => c.ejercicio.toLowerCase() === ejercicio.toLowerCase() && c.metrica === metrica
+      );
+      if (!yaIncluida && combinacionesGraficos.length < MAX_GRAFICOS) {
+        combinacionesGraficos.push({ ejercicio, metrica });
       }
 
       document.getElementById("valor").value = "";
@@ -715,29 +782,31 @@
       mostrarAviso("Registro eliminado.");
     }
 
-    function actualizarFiltrosEjercicios(registros) {
-      const selectFiltro = document.getElementById("filtroEjercicio");
-      const valorActual = selectFiltro.value;
+    function renderCombinacionesYgraficos(registros) {
+      document.getElementById("contadorGraficos").textContent = String(combinacionesGraficos.length);
 
-      const extras = registros
-        .map(r => r.ejercicio.trim())
-        .filter(ej => !EJERCICIOS_BASE.some(base => base.toLowerCase() === ej.toLowerCase()));
+      const pillsCont = document.getElementById("listaCombinacionesActivas");
+      pillsCont.innerHTML = "";
+      combinacionesGraficos.forEach((combo, idx) => {
+        const ejTexto = combo.ejercicio === "__ALL__" ? "Todos los ejercicios" : combo.ejercicio;
+        const pill = document.createElement("span");
+        pill.className = "combo-pill";
 
-      const todos = [...EJERCICIOS_BASE, ...new Set(extras)];
+        const label = document.createElement("span");
+        label.textContent = `${combo.metrica} · ${ejTexto}`;
+        pill.appendChild(label);
 
-      selectFiltro.innerHTML = '<option value="__ALL__">Todos los ejercicios</option>';
-      for (const ej of todos) {
-        const opt = document.createElement("option");
-        opt.value = ej;
-        opt.textContent = ej;
-        selectFiltro.appendChild(opt);
-      }
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.title = "Quitar gráfico";
+        btn.textContent = "×";
+        btn.addEventListener("click", () => quitarCombinacionGrafico(idx));
+        pill.appendChild(btn);
 
-      if ([...selectFiltro.options].some(o => o.value === valorActual)) {
-        selectFiltro.value = valorActual;
-      } else {
-        selectFiltro.value = "__ALL__";
-      }
+        pillsCont.appendChild(pill);
+      });
+
+      renderGraficos(registros);
     }
 
     function renderGraficos(registros) {
@@ -745,22 +814,34 @@
       graficosActivos = [];
 
       const contenedor = document.getElementById("contenedorGraficos");
-      const ejercicioElegido = document.getElementById("filtroEjercicio").value;
       contenedor.innerHTML = "";
 
       const colores = ["#1d4ed8", "#0f766e", "#b45309", "#7e22ce", "#be123c"];
 
-      metricasSeleccionadas.forEach((metricaElegida, idx) => {
+      combinacionesGraficos.forEach((combo, idx) => {
+        const { ejercicio: ejercicioElegido, metrica: metricaElegida } = combo;
+        const ejNombre = ejercicioElegido === "__ALL__" ? "Todos los ejercicios" : ejercicioElegido;
+
         const box = document.createElement("div");
         box.className = "chart-box";
 
+        const headerBox = document.createElement("div");
+        headerBox.className = "chart-box-header";
+
         const title = document.createElement("div");
         title.className = "chart-box-title";
-        title.textContent =
-          ejercicioElegido === "__ALL__"
-            ? `${metricaElegida} — Todos los ejercicios`
-            : `${metricaElegida} — ${ejercicioElegido}`;
-        box.appendChild(title);
+        title.textContent = `${metricaElegida} — ${ejNombre}`;
+        headerBox.appendChild(title);
+
+        const btnRemove = document.createElement("button");
+        btnRemove.type = "button";
+        btnRemove.className = "icon-remove";
+        btnRemove.title = "Quitar gráfico";
+        btnRemove.textContent = "×";
+        btnRemove.addEventListener("click", () => quitarCombinacionGrafico(idx));
+        headerBox.appendChild(btnRemove);
+
+        box.appendChild(headerBox);
 
         let labels = [];
         let datos = [];
@@ -769,6 +850,11 @@
         if (metricaElegida === "Peso corporal") {
           const conPeso = registros
             .filter(r => typeof r.pesoCorporal === "number" && !Number.isNaN(r.pesoCorporal))
+            .filter(
+              r =>
+                ejercicioElegido === "__ALL__" ||
+                r.ejercicio.trim().toLowerCase() === ejercicioElegido.toLowerCase()
+            )
             .sort((a, b) => a.fecha.localeCompare(b.fecha));
           labels = conPeso.map(r => r.fecha);
           datos = conPeso.map(r => r.pesoCorporal);
@@ -794,7 +880,7 @@
         if (datos.length === 0) {
           const emptyBox = document.createElement("div");
           emptyBox.className = "chart-empty";
-          emptyBox.textContent = `Aún no hay datos para "${metricaElegida}" con este filtro.`;
+          emptyBox.textContent = `Aún no hay registros para "${metricaElegida}" en "${ejNombre}".`;
           box.appendChild(emptyBox);
           contenedor.appendChild(box);
           return;
@@ -914,9 +1000,8 @@
 
     function actualizarVista() {
       const registros = obtenerRegistros();
-      actualizarFiltrosEjercicios(registros);
-      renderSelectorMetricas();
-      renderGraficos(registros);
+      poblarSelectoresConstructor(registros);
+      renderCombinacionesYgraficos(registros);
       renderEntradas(registros);
       renderRecords();
     }
