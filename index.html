@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Club de Entrenamiento</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; background: #f4f6f8; color: #111; }
+    .card { background: #fff; border-radius: 12px; padding: 1.25rem; margin-bottom: 1.25rem; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    h1, h2 { margin-top: 0; }
+    label { display: block; font-size: 0.9rem; margin-top: 0.75rem; font-weight: 600; }
+    input, textarea, button { width: 100%; box-sizing: border-box; margin-top: 0.35rem; padding: 0.65rem; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; }
+    button { background: #111; color: #fff; border: none; cursor: pointer; font-weight: 600; margin-top: 1rem; }
+    button.secundario { background: #e5e7eb; color: #111; }
+    .evento-box { background: #eef6ff; border-left: 4px solid #2563eb; padding: 1rem; border-radius: 8px; }
+    .item-entreno { border-bottom: 1px solid #eee; padding: 0.75rem 0; }
+    .item-entreno:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>Próximo evento</h2>
+    <div id="vistaEvento" class="evento-box">
+      <p id="evTitulo"><strong>Sin evento programado</strong></p>
+      <p id="evFechaLugar"></p>
+      <p id="evNotas"></p>
+    </div>
+    <button class="secundario" type="button" onclick="toggleEditorEvento()">Editar evento</button>
+
+    <form id="formEvento" style="display:none;" onsubmit="guardarEvento(event)">
+      <label>Título del evento</label>
+      <input id="inputTitulo" required placeholder="Ej. Tirada grupal 10k" />
+      <label>Día, hora y lugar</label>
+      <input id="inputFechaLugar" required placeholder="Ej. Domingo 09:00 - Parque / Polideportivo" />
+      <label>Detalles adicionales</label>
+      <textarea id="inputNotas" rows="2" placeholder="Ritmo suave, punto de encuentro..."></textarea>
+      <button type="submit">Guardar evento</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Registrar entrenamiento</h2>
+    <form id="formEntreno" onsubmit="agregarEntreno(event)">
+      <label>Nombre</label>
+      <input id="nombre" required placeholder="Tu nombre" />
+      <label>Entrenamiento realizado</label>
+      <input id="actividad" required placeholder="Ej. 8 km carrera continua o 50 min fuerza" />
+      <label>Comentarios</label>
+      <textarea id="comentarios" rows="2" placeholder="Sensaciones, tiempo, etc."></textarea>
+      <button type="submit">Publicar entrenamiento</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Entrenamientos registrados</h2>
+    <div id="listaEntrenos"><p>Cargando...</p></div>
+  </div>
+
+  <script>
+    const CLAVE_EVENTO = "app_club_evento_v1";
+    const CLAVE_ENTRENOS = "app_club_entrenos_v1";
+
+    function toggleEditorEvento() {
+      const form = document.getElementById("formEvento");
+      form.style.display = form.style.display === "none" ? "block" : "none";
+    }
+
+    function renderEvento() {
+      const data = JSON.parse(localStorage.getItem(CLAVE_EVENTO) || "null");
+      if (!data) return;
+      document.getElementById("evTitulo").innerHTML = "<strong>" + escapar(data.titulo) + "</strong>";
+      document.getElementById("evFechaLugar").textContent = data.fechaLugar;
+      document.getElementById("evNotas").textContent = data.notas || "";
+      document.getElementById("inputTitulo").value = data.titulo;
+      document.getElementById("inputFechaLugar").value = data.fechaLugar;
+      document.getElementById("inputNotas").value = data.notas || "";
+    }
+
+    function guardarEvento(e) {
+      e.preventDefault();
+      const data = {
+        titulo: document.getElementById("inputTitulo").value.trim(),
+        fechaLugar: document.getElementById("inputFechaLugar").value.trim(),
+        notas: document.getElementById("inputNotas").value.trim()
+      };
+      localStorage.setItem(CLAVE_EVENTO, JSON.stringify(data));
+      renderEvento();
+      toggleEditorEvento();
+    }
+
+    function renderEntrenos() {
+      const lista = document.getElementById("listaEntrenos");
+      const items = JSON.parse(localStorage.getItem(CLAVE_ENTRENOS) || "[]");
+      if (items.length === 0) {
+        lista.innerHTML = "<p>Aún no hay entrenamientos registrados.</p>";
+        return;
+      }
+      lista.innerHTML = items.map(item => `
+        <div class="item-entreno">
+          <strong>${escapar(item.nombre)}</strong> — ${escapar(item.actividad)}
+          ${item.comentarios ? `<div><small>${escapar(item.comentarios)}</small></div>` : ""}
+        </div>
+      `).join("");
+    }
+
+    function agregarEntreno(e) {
+      e.preventDefault();
+      const items = JSON.parse(localStorage.getItem(CLAVE_ENTRENOS) || "[]");
+      items.unshift({
+        nombre: document.getElementById("nombre").value.trim(),
+        actividad: document.getElementById("actividad").value.trim(),
+        comentarios: document.getElementById("comentarios").value.trim()
+      });
+      localStorage.setItem(CLAVE_ENTRENOS, JSON.stringify(items));
+      e.target.reset();
+      renderEntrenos();
+    }
+
+    function escapar(texto) {
+      const div = document.createElement("div");
+      div.textContent = texto;
+      return div.innerHTML;
+    }
+
+    renderEvento();
+    renderEntrenos();
+  </script>
+</body>
+</html>
