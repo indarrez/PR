@@ -382,3 +382,226 @@
         "Volumen total": "kg",
         "Distancia": "km",
         "Duración": "min",
+        "Repeticiones": "reps"
+      };
+      if (mapa[metrica]) {
+        unidadInput.value = mapa[metrica];
+      }
+    }
+
+    document.getElementById("metrica").addEventListener("change", autocompletarUnidad);
+
+    function calcularRecords(registros) {
+      const mejoresPorEjercicio = {};
+      for (const r of registros) {
+        const clave = r.ejercicio.trim().toLowerCase();
+        const actual = mejoresPorEjercicio[clave];
+        if (!actual || r.valor > actual.valor) {
+          mejoresPorEjercicio[clave] = {
+            ejercicio: r.ejercicio.trim(),
+            valor: r.valor,
+            unidad: r.unidad,
+            metrica: r.metrica,
+            fecha: r.fecha
+          };
+        }
+      }
+      return Object.values(mejoresPorEjercicio).sort((a, b) => b.valor - a.valor);
+    }
+
+    function guardarRegistro(e) {
+      e.preventDefault();
+      const fecha = document.getElementById("fecha").value;
+      const ejercicio = document.getElementById("ejercicio").value.trim();
+      const metrica = document.getElementById("metrica").value;
+      const valor = parseFloat(document.getElementById("valor").value);
+      const unidad = document.getElementById("unidad").value.trim() || "";
+      const notas = document.getElementById("notas").value.trim();
+
+      if (!fecha || !ejercicio || Number.isNaN(valor)) return;
+
+      const registros = obtenerRegistros();
+      const recordsPrevios = calcularRecords(registros);
+      const recordAnterior = recordsPrevios.find(
+        x => x.ejercicio.toLowerCase() === ejercicio.toLowerCase()
+      );
+
+      const nuevo = {
+        id: Date.now().toString(),
+        fecha,
+        ejercicio,
+        metrica,
+        valor,
+        unidad,
+        notas
+      };
+
+      registros.push(nuevo);
+      guardarRegistros(registros);
+
+      document.getElementById("filtroMetrica").value = metrica;
+      document.getElementById("valor").value = "";
+      document.getElementById("notas").value = "";
+
+      actualizarVista();
+
+      if (!recordAnterior || valor > recordAnterior.valor) {
+        mostrarAviso(`¡Nuevo récord en ${ejercicio}: ${valor} ${unidad}!`);
+      } else {
+        mostrarAviso("Entrenamiento guardado en el diario.");
+      }
+    }
+
+    function borrarRegistro(id) {
+      const filtrados = obtenerRegistros().filter(r => r.id !== id);
+      guardarRegistros(filtrados);
+      actualizarVista();
+      mostrarAviso("Registro eliminado.");
+    }
+
+    function actualizarFiltrosEjercicios(registros) {
+      const selectFiltro = document.getElementById("filtroEjercicio");
+      const datalist = document.getElementById("sugerenciasEjercicios");
+      const valorActual = selectFiltro.value;
+
+      const unicos = [...new Set(registros.map(r => r.ejercicio.trim()))].sort((a, b) =>
+        a.localeCompare(b, "es")
+      );
+
+      selectFiltro.innerHTML = '<option value="__ALL__">Todos los ejercicios</option>';
+      datalist.innerHTML = "";
+
+      for (const ej of unicos) {
+        const opt = document.createElement("option");
+        opt.value = ej;
+        selectFiltro.appendChild(opt);
+
+        const dlOpt = document.createElement("option");
+        dlOpt.value = ej;
+        datalist.appendChild(dlOpt);
+      }
+
+      if ([...selectFiltro.options].some(o => o.value === valorActual)) {
+        selectFiltro.value = valorActual;
+      } else {
+        selectFiltro.value = "__ALL__";
+      }
+    }
+
+    function renderGrafico(registros) {
+      const metricaElegida = document.getElementById("filtroMetrica").value;
+      const ejercicioElegido = document.getElementById("filtroEjercicio").value;
+
+      const filtrados = registros
+        .filter(r => r.metrica === metricaElegida)
+        .filter(r => ejercicioElegido === "__ALL__" || r.ejercicio.trim() === ejercicioElegido)
+        .sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+      const labels = filtrados.map(r =>
+        ejercicioElegido === "__ALL__" ? `${r.fecha} (${r.ejercicio})` : r.fecha
+      );
+      const datos = filtrados.map(r => r.valor);
+      const unidadTexto = filtrados[0]?.unidad || "";
+
+      const ctx = document.getElementById("graficoMetricas").getContext("2d");
+      if (grafico) {
+        grafico.destroy();
+      }
+
+      grafico = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: `${metricaElegida}${unidadTexto ? ` (${unidadTexto})` : ""}`,
+              data: datos,
+              borderColor: "#1d4ed8",
+              backgroundColor: "rgba(29, 78, 216, 0.14)",
+              borderWidth: 2.5,
+              pointRadius: 4,
+              fill: true,
+              tension: 0.25
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: true }
+          },
+          scales: {
+            y: { beginAtZero: false }
+          }
+        }
+      });
+    }
+
+    function escaparHTML(str) {
+      const div = document.createElement("div");
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function renderEntradas(registros) {
+      const contenedor = document.getElementById("listaEntradas");
+      if (registros.length === 0) {
+        contenedor.innerHTML = '<p class="empty">Todavía no has guardado ningún entrenamiento.</p>';
+        return;
+      }
+
+      const ordenados = [...registros].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
+      contenedor.innerHTML = ordenados
+        .map(
+          r => `
+          <div class="entry-item">
+            <div class="entry-main">
+              <strong>${escaparHTML(r.ejercicio)}</strong>
+              <span class="badge">${escaparHTML(r.metrica)}: ${r.valor} ${escaparHTML(r.unidad)}</span>
+              <div class="entry-meta">Fecha: ${escaparHTML(r.fecha)}</div>
+              ${r.notas ? `<div class="entry-notes">${escaparHTML(r.notas)}</div>` : ""}
+            </div>
+            <button class="danger-sm" onclick="borrarRegistro('${r.id}')">Borrar</button>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function renderRecords() {
+      const contenedor = document.getElementById("contenedorRecords");
+      const records = calcularRecords(obtenerRegistros());
+
+      if (records.length === 0) {
+        contenedor.innerHTML = '<p class="empty">Registra entrenamientos en el diario para ver tus récords históricos.</p>';
+        return;
+      }
+
+      contenedor.innerHTML = records
+        .map(
+          rec => `
+          <div class="record-card">
+            <div class="record-exercise">${escaparHTML(rec.ejercicio)}</div>
+            <div class="record-value">${rec.valor} ${escaparHTML(rec.unidad)}</div>
+            <div class="record-sub">${escaparHTML(rec.metrica)} · Logrado el ${escaparHTML(rec.fecha)}</div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function actualizarVista() {
+      const registros = obtenerRegistros();
+      actualizarFiltrosEjercicios(registros);
+      renderGrafico(registros);
+      renderEntradas(registros);
+      renderRecords();
+    }
+
+    // Fecha de hoy por defecto
+    document.getElementById("fecha").value = new Date().toISOString().slice(0, 10);
+    actualizarVista();
+  </script>
+</body>
+</html>
