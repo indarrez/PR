@@ -509,3 +509,378 @@
 
     function cambiarPestana(pestana) {
       const esDiario = pestana === "diario";
+      document.getElementById("tabBtnDiario").classList.toggle("active", esDiario);
+      document.getElementById("tabBtnRecords").classList.toggle("active", !esDiario);
+      document.getElementById("panelDiario").classList.toggle("active", esDiario);
+      document.getElementById("panelRecords").classList.toggle("active", !esDiario);
+      if (!esDiario) {
+        renderRecords();
+      } else {
+        graficosActivos.forEach(g => g.resize());
+      }
+    }
+
+    function manejarCambioEjercicio() {
+      const sel = document.getElementById("ejercicioSelect").value;
+      const wrapCustom = document.getElementById("wrapEjercicioCustom");
+      const inputCustom = document.getElementById("ejercicioCustom");
+      const esCustom = sel === "__CUSTOM__";
+      wrapCustom.style.display = esCustom ? "block" : "none";
+      inputCustom.required = esCustom;
+    }
+
+    function obtenerNombreEjercicioFormulario() {
+      const sel = document.getElementById("ejercicioSelect").value;
+      if (sel === "__CUSTOM__") {
+        return document.getElementById("ejercicioCustom").value.trim();
+      }
+      return sel.trim();
+    }
+
+    function autocompletarUnidad() {
+      const metrica = document.getElementById("metrica").value;
+      const unidadInput = document.getElementById("unidad");
+      if (metrica === "Max reps") {
+        unidadInput.value = "reps";
+      } else if (metrica === "Distancia") {
+        unidadInput.value = "km";
+      } else if (metrica === "Duración") {
+        unidadInput.value = "min";
+      } else {
+        unidadInput.value = "kg";
+      }
+    }
+
+    function renderSelectorMetricas() {
+      const cont = document.getElementById("contenedorSelectorMetricas");
+      document.getElementById("contadorMetricas").textContent = String(metricasSeleccionadas.length);
+
+      cont.innerHTML = METRICAS_DISPONIBLES.map(m => {
+        const activa = metricasSeleccionadas.includes(m);
+        return `
+          <label class="metric-chip ${activa ? "selected" : ""}">
+            <input type="checkbox" ${activa ? "checked" : ""} onchange="toggleMetricaGrafico('${m.replace(/'/g, "\\'")}', this.checked)" />
+            <span>${escaparHTML(m)}</span>
+          </label>
+        `;
+      }).join("");
+    }
+
+    function toggleMetricaGrafico(metrica, marcada) {
+      if (marcada) {
+        if (metricasSeleccionadas.includes(metrica)) return;
+        if (metricasSeleccionadas.length >= MAX_METRICAS_GRAFICO) {
+          mostrarAviso(`Solo puedes elegir hasta ${MAX_METRICAS_GRAFICO} métricas a la vez.`);
+          renderSelectorMetricas();
+          return;
+        }
+        metricasSeleccionadas.push(metrica);
+      } else {
+        if (metricasSeleccionadas.length <= 1) {
+          mostrarAviso("Debes mantener al menos 1 métrica seleccionada.");
+          renderSelectorMetricas();
+          return;
+        }
+        metricasSeleccionadas = metricasSeleccionadas.filter(m => m !== metrica);
+      }
+
+      renderSelectorMetricas();
+      renderGraficos(obtenerRegistros());
+    }
+
+    function construirMatrizRecords(registros) {
+      const matriz = {};
+
+      for (const ej of EJERCICIOS_BASE) {
+        matriz[ej.toLowerCase()] = {
+          ejercicio: ej,
+          celdas: {}
+        };
+      }
+
+      for (const r of registros) {
+        const ejLimpio = r.ejercicio.trim();
+        const claveEj = ejLimpio.toLowerCase();
+        if (!matriz[claveEj]) {
+          matriz[claveEj] = {
+            ejercicio: ejLimpio,
+            celdas: {}
+          };
+        }
+
+        if (METRICAS_RECORD.includes(r.metrica)) {
+          const actual = matriz[claveEj].celdas[r.metrica];
+          if (!actual || r.valor > actual.valor) {
+            const tienePeso = typeof r.pesoCorporal === "number" && !Number.isNaN(r.pesoCorporal) && r.pesoCorporal > 0;
+            const esKg = (r.unidad || "").trim().toLowerCase() === "kg";
+            const ratioBw = tienePeso && esKg ? (r.valor / r.pesoCorporal).toFixed(2) : null;
+
+            matriz[claveEj].celdas[r.metrica] = {
+              valor: r.valor,
+              unidad: r.unidad,
+              fecha: r.fecha,
+              ratioBw
+            };
+          }
+        }
+      }
+
+      return Object.values(matriz);
+    }
+
+    function guardarRegistro(e) {
+      e.preventDefault();
+      const fecha = document.getElementById("fecha").value;
+      const pesoCorporalRaw = document.getElementById("pesoCorporal").value.trim();
+      const pesoCorporal = pesoCorporalRaw !== "" ? parseFloat(pesoCorporalRaw) : null;
+      const ejercicio = obtenerNombreEjercicioFormulario();
+      const metrica = document.getElementById("metrica").value;
+      const valor = parseFloat(document.getElementById("valor").value);
+      const unidad = document.getElementById("unidad").value.trim() || "";
+      const notas = document.getElementById("notas").value.trim();
+
+      if (!fecha || !ejercicio || Number.isNaN(valor)) return;
+      if (pesoCorporal !== null && Number.isNaN(pesoCorporal)) return;
+
+      const registros = obtenerRegistros();
+      const matrizPrevia = construirMatrizRecords(registros);
+      const filaPrevia = matrizPrevia.find(x => x.ejercicio.toLowerCase() === ejercicio.toLowerCase());
+      const recordPrevio = filaPrevia?.celdas?.[metrica];
+
+      registros.push({
+        id: Date.now().toString(),
+        fecha,
+        pesoCorporal,
+        ejercicio,
+        metrica,
+        valor,
+        unidad,
+        notas
+      });
+      guardarRegistros(registros);
+
+      if (!metricasSeleccionadas.includes(metrica) && metricasSeleccionadas.length < MAX_METRICAS_GRAFICO) {
+        metricasSeleccionadas.push(metrica);
+      }
+
+      document.getElementById("valor").value = "";
+      document.getElementById("notas").value = "";
+      if (document.getElementById("ejercicioSelect").value === "__CUSTOM__") {
+        document.getElementById("ejercicioCustom").value = "";
+      }
+
+      actualizarVista();
+
+      if (METRICAS_RECORD.includes(metrica) && (!recordPrevio || valor > recordPrevio.valor)) {
+        mostrarAviso(`¡Nuevo récord en ${ejercicio} (${metrica}): ${valor} ${unidad}!`);
+      } else {
+        mostrarAviso("Entrenamiento guardado en el diario.");
+      }
+    }
+
+    function borrarRegistro(id) {
+      const filtrados = obtenerRegistros().filter(r => r.id !== id);
+      guardarRegistros(filtrados);
+      actualizarVista();
+      mostrarAviso("Registro eliminado.");
+    }
+
+    function actualizarFiltrosEjercicios(registros) {
+      const selectFiltro = document.getElementById("filtroEjercicio");
+      const valorActual = selectFiltro.value;
+
+      const extras = registros
+        .map(r => r.ejercicio.trim())
+        .filter(ej => !EJERCICIOS_BASE.some(base => base.toLowerCase() === ej.toLowerCase()));
+
+      const todos = [...EJERCICIOS_BASE, ...new Set(extras)];
+
+      selectFiltro.innerHTML = '<option value="__ALL__">Todos los ejercicios</option>';
+      for (const ej of todos) {
+        const opt = document.createElement("option");
+        opt.value = ej;
+        opt.textContent = ej;
+        selectFiltro.appendChild(opt);
+      }
+
+      if ([...selectFiltro.options].some(o => o.value === valorActual)) {
+        selectFiltro.value = valorActual;
+      } else {
+        selectFiltro.value = "__ALL__";
+      }
+    }
+
+    function renderGraficos(registros) {
+      graficosActivos.forEach(g => g.destroy());
+      graficosActivos = [];
+
+      const contenedor = document.getElementById("contenedorGraficos");
+      const ejercicioElegido = document.getElementById("filtroEjercicio").value;
+
+      contenedor.innerHTML = metricasSeleccionadas
+        .map(
+          (_, idx) => `
+          <div class="chart-box">
+            <div class="chart-box-title">${escaparHTML(metricasSeleccionadas[idx])}</div>
+            <div class="chart-wrap">
+              <canvas id="graficoMetrica_${idx}"></canvas>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+
+      const colores = ["#1d4ed8", "#0f766e", "#b45309", "#7e22ce", "#be123c"];
+
+      metricasSeleccionadas.forEach((metricaElegida, idx) => {
+        let labels = [];
+        let datos = [];
+        let labelDataset = "";
+
+        if (metricaElegida === "Peso corporal") {
+          const conPeso = registros
+            .filter(r => typeof r.pesoCorporal === "number" && !Number.isNaN(r.pesoCorporal))
+            .sort((a, b) => a.fecha.localeCompare(b.fecha));
+          labels = conPeso.map(r => r.fecha);
+          datos = conPeso.map(r => r.pesoCorporal);
+          labelDataset = "Peso del día (kg)";
+        } else {
+          const filtrados = registros
+            .filter(r => r.metrica === metricaElegida)
+            .filter(
+              r =>
+                ejercicioElegido === "__ALL__" ||
+                r.ejercicio.trim().toLowerCase() === ejercicioElegido.toLowerCase()
+            )
+            .sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+          labels = filtrados.map(r =>
+            ejercicioElegido === "__ALL__" ? `${r.fecha} (${r.ejercicio})` : r.fecha
+          );
+          datos = filtrados.map(r => r.valor);
+          const unidadTexto = filtrados[0]?.unidad || "";
+          labelDataset = `${metricaElegida}${unidadTexto ? ` (${unidadTexto})` : ""}`;
+        }
+
+        const color = colores[idx % colores.length];
+        const ctx = document.getElementById(`graficoMetrica_${idx}`).getContext("2d");
+
+        const chart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: labelDataset,
+                data: datos,
+                borderColor: color,
+                backgroundColor: `${color}22`,
+                borderWidth: 2.5,
+                pointRadius: 4,
+                fill: true,
+                tension: 0.25
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: true }
+            },
+            scales: {
+              y: { beginAtZero: false }
+            }
+          }
+        });
+
+        graficosActivos.push(chart);
+      });
+    }
+
+    function escaparHTML(str) {
+      const div = document.createElement("div");
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function renderEntradas(registros) {
+      const contenedor = document.getElementById("listaEntradas");
+      if (registros.length === 0) {
+        contenedor.innerHTML = '<p class="empty">Todavía no has guardado ningún entrenamiento.</p>';
+        return;
+      }
+
+      const ordenados = [...registros].sort(
+        (a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id))
+      );
+
+      contenedor.innerHTML = ordenados
+        .map(
+          r => `
+          <div class="entry-item">
+            <div>
+              <strong>${escaparHTML(r.ejercicio)}</strong>
+              <span class="badge">${escaparHTML(r.metrica)}: ${r.valor} ${escaparHTML(r.unidad)}</span>
+              ${
+                typeof r.pesoCorporal === "number" && !Number.isNaN(r.pesoCorporal)
+                  ? `<span class="badge-bw">Peso día: ${r.pesoCorporal} kg</span>`
+                  : ""
+              }
+              <div class="entry-meta">Fecha: ${escaparHTML(r.fecha)}</div>
+              ${r.notas ? `<div class="entry-notes">${escaparHTML(r.notas)}</div>` : ""}
+            </div>
+            <button class="danger-sm" onclick="borrarRegistro('${escaparHTML(String(r.id))}')">Borrar</button>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function renderRecords() {
+      const tbody = document.getElementById("cuerpoRecordsExcel");
+      if (!tbody) return;
+
+      const filas = construirMatrizRecords(obtenerRegistros());
+
+      tbody.innerHTML = filas
+        .map(fila => {
+          const celdasHTML = METRICAS_RECORD.map(col => {
+            const dato = fila.celdas[col];
+            if (!dato) {
+              return `<td class="cell-empty">—</td>`;
+            }
+            return `
+              <td class="cell-record">
+                ${dato.valor} ${escaparHTML(dato.unidad)}
+                <span class="record-date-sub">${escaparHTML(dato.fecha)}</span>
+                ${dato.ratioBw ? `<span class="record-bw-sub">${dato.ratioBw}x peso corporal</span>` : ""}
+              </td>
+            `;
+          }).join("");
+
+          return `
+            <tr>
+              <td><strong>${escaparHTML(fila.ejercicio)}</strong></td>
+              ${celdasHTML}
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function actualizarVista() {
+      const registros = obtenerRegistros();
+      actualizarFiltrosEjercicios(registros);
+      renderSelectorMetricas();
+      renderGraficos(registros);
+      renderEntradas(registros);
+      renderRecords();
+    }
+
+    document.getElementById("fecha").value = new Date().toISOString().slice(0, 10);
+    autocompletarUnidad();
+    actualizarVista();
+  </script>
+</body>
+</html>
