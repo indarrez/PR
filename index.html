@@ -225,6 +225,13 @@
       color: var(--muted);
       margin-top: 0.2rem;
     }
+    .record-bw-sub {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #0f766e;
+      margin-top: 0.12rem;
+    }
     .cell-empty {
       color: #94a3b8;
     }
@@ -381,7 +388,7 @@
       <div class="card">
         <h2>Récords de todos los tiempos</h2>
         <p style="margin-top:-0.5rem; margin-bottom:1rem; color:var(--muted); font-size:0.9rem;">
-          Cuadrícula con tus ejercicios y métricas (1RM, 3RM, 5RM, 10RM y Max reps). Cada marca muestra su fecha debajo.
+          Cuadrícula con tus ejercicios y métricas (1RM, 3RM, 5RM, 10RM y Max reps). Muestra la fecha y la relación con tu peso corporal cuando exista.
         </p>
         <div class="table-wrap">
           <table class="excel-table" aria-label="Tabla de récords por ejercicio">
@@ -405,7 +412,7 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const STORAGE_KEY = "diario_entrenamientos_v4";
+    const STORAGE_KEY = "diario_entrenamientos_v5";
     const EJERCICIOS_BASE = [
       "Sentadilla trasera",
       "Sentadilla frontal",
@@ -424,7 +431,11 @@
       "Dominadas"
     ];
     const METRICAS_RECORD = ["1RM", "3RM", "5RM", "10RM", "Max reps"];
+
+    // Puedes añadir aquí récords de años anteriores si quieres dejarlos fijos en el código:
+    // { id: "hist-1", fecha: "2024-05-10", pesoCorporal: 80, ejercicio: "Sentadilla trasera", metrica: "1RM", valor: 140, unidad: "kg", notas: "" }
     const RECORDS_INICIALES = [];
+
     let grafico = null;
 
     function obtenerRegistros() {
@@ -518,10 +529,15 @@
         if (METRICAS_RECORD.includes(r.metrica)) {
           const actual = matriz[claveEj].celdas[r.metrica];
           if (!actual || r.valor > actual.valor) {
+            const tienePeso = typeof r.pesoCorporal === "number" && !Number.isNaN(r.pesoCorporal) && r.pesoCorporal > 0;
+            const esKg = (r.unidad || "").trim().toLowerCase() === "kg";
+            const ratioBw = tienePeso && esKg ? (r.valor / r.pesoCorporal).toFixed(2) : null;
+
             matriz[claveEj].celdas[r.metrica] = {
               valor: r.valor,
               unidad: r.unidad,
-              fecha: r.fecha
+              fecha: r.fecha,
+              ratioBw
             };
           }
         }
@@ -733,6 +749,7 @@
               <td class="cell-record">
                 ${dato.valor} ${escaparHTML(dato.unidad)}
                 <span class="record-date-sub">${escaparHTML(dato.fecha)}</span>
+                ${dato.ratioBw ? `<span class="record-bw-sub">${dato.ratioBw}x peso corporal</span>` : ""}
               </td>
             `;
           }).join("");
