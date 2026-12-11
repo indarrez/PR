@@ -13,9 +13,8 @@
       --muted: #6b7280;
       --primary: #1d4ed8;
       --primary-soft: #eff6ff;
-      --border: #e5e7eb;
-      --record-bg: #fefce8;
-      --record-border: #eab308;
+      --border: #cbd5e1;
+      --card-border: #e5e7eb;
     }
     * { box-sizing: border-box; }
     body {
@@ -26,7 +25,7 @@
       padding: 1.5rem 1rem 3rem;
     }
     .container {
-      max-width: 820px;
+      max-width: 960px;
       margin: 0 auto;
     }
     header {
@@ -49,14 +48,13 @@
     .tab-btn {
       flex: 1;
       padding: 0.8rem 1rem;
-      border: 1px solid var(--border);
+      border: 1px solid var(--card-border);
       background: var(--card);
       color: var(--text);
       font-weight: 600;
       font-size: 0.95rem;
       border-radius: 10px;
       cursor: pointer;
-      transition: all 0.15s ease;
     }
     .tab-btn.active {
       background: var(--primary);
@@ -71,7 +69,7 @@
     }
     .card {
       background: var(--card);
-      border: 1px solid var(--border);
+      border: 1px solid var(--card-border);
       border-radius: 14px;
       padding: 1.25rem;
       margin-bottom: 1.25rem;
@@ -83,7 +81,7 @@
     }
     .grid-form {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
       gap: 0.85rem;
     }
     label {
@@ -91,12 +89,11 @@
       font-size: 0.85rem;
       font-weight: 600;
       margin-bottom: 0.3rem;
-      color: var(--text);
     }
     input, select, textarea {
       width: 100%;
       padding: 0.65rem 0.75rem;
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--border);
       border-radius: 8px;
       font-size: 0.95rem;
       font-family: inherit;
@@ -118,9 +115,6 @@
       font-weight: 600;
       font-size: 0.95rem;
       cursor: pointer;
-    }
-    button.primary:hover {
-      opacity: 0.94;
     }
     button.danger-sm {
       background: transparent;
@@ -148,16 +142,13 @@
       gap: 0.75rem;
     }
     .entry-item {
-      border: 1px solid var(--border);
+      border: 1px solid var(--card-border);
       border-radius: 10px;
       padding: 0.85rem 1rem;
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 1rem;
-    }
-    .entry-main strong {
-      font-size: 1rem;
     }
     .entry-meta {
       font-size: 0.85rem;
@@ -179,34 +170,47 @@
       border-radius: 999px;
       margin-left: 0.4rem;
     }
-    .records-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-      gap: 0.9rem;
+
+    /* Tabla tipo Excel en Récords */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #ffffff;
     }
-    .record-card {
-      background: var(--record-bg);
-      border: 1px solid var(--record-border);
-      border-radius: 12px;
-      padding: 1rem;
+    .excel-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      min-width: 680px;
     }
-    .record-exercise {
-      font-size: 0.85rem;
+    .excel-table th,
+    .excel-table td {
+      border: 1px solid var(--border);
+      padding: 0.65rem 0.75rem;
+      text-align: left;
+      font-variant-numeric: tabular-nums;
+    }
+    .excel-table thead th {
+      background: #e2e8f0;
+      color: #0f172a;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      color: #854d0e;
     }
-    .record-value {
-      font-size: 1.5rem;
-      font-weight: 800;
-      margin: 0.35rem 0;
-      color: #111827;
+    .excel-table tbody tr:nth-child(even) td {
+      background: #f8fafc;
     }
-    .record-sub {
-      font-size: 0.82rem;
-      color: #57534e;
+    .excel-table tbody tr:hover td {
+      background: #eff6ff;
     }
+    .cell-record {
+      font-weight: 700;
+      color: #1d4ed8;
+    }
+    .cell-empty {
+      color: #94a3b8;
+    }
+
     .toast {
       position: fixed;
       bottom: 1.25rem;
@@ -238,7 +242,7 @@
   <div class="container">
     <header>
       <h1>Mi Diario de Entrenamiento</h1>
-      <p>Registra sesiones, analiza tus métricas clave en el gráfico y consulta tus récords históricos.</p>
+      <p>Registra sesiones, revisa el gráfico de métricas clave y consulta tu cuadrícula de récords.</p>
     </header>
 
     <nav class="tabs" role="tablist">
@@ -260,31 +264,54 @@
             <input id="fecha" type="date" required />
           </div>
           <div>
-            <label for="ejercicio">Ejercicio / Actividad</label>
-            <input id="ejercicio" type="text" list="sugerenciasEjercicios" required placeholder="Ej. Press banca, 5k, Sentadilla" />
-            <datalist id="sugerenciasEjercicios"></datalist>
+            <label for="ejercicioSelect">Categoría / Ejercicio</label>
+            <select id="ejercicioSelect" onchange="manejarCambioEjercicio()">
+              <option value="Sentadilla trasera">Sentadilla trasera</option>
+              <option value="Sentadilla frontal">Sentadilla frontal</option>
+              <option value="Sentadilla overhead">Sentadilla overhead</option>
+              <option value="Sentadilla búlgara">Sentadilla búlgara</option>
+              <option value="Media sentadilla">Media sentadilla</option>
+              <option value="Cuarto de sentadilla">Cuarto de sentadilla</option>
+              <option value="Peso muerto">Peso muerto</option>
+              <option value="Peso muerto rumano">Peso muerto rumano</option>
+              <option value="Peso muerto rumano unilateral">Peso muerto rumano unilateral</option>
+              <option value="Peso muerto hexagonal">Peso muerto hexagonal</option>
+              <option value="Empuje de cadera">Empuje de cadera</option>
+              <option value="Elevaciones de gemelos">Elevaciones de gemelos</option>
+              <option value="Elevación de gemelo unilateral">Elevación de gemelo unilateral</option>
+              <option value="Dips">Dips</option>
+              <option value="Dominadas">Dominadas</option>
+              <option value="__CUSTOM__">Otro ejercicio (escribir)...</option>
+            </select>
+          </div>
+          <div id="wrapEjercicioCustom" style="display:none;">
+            <label for="ejercicioCustom">Nombre del ejercicio</label>
+            <input id="ejercicioCustom" type="text" placeholder="Escribe otro ejercicio" />
           </div>
           <div>
             <label for="metrica">Métrica clave</label>
-            <select id="metrica">
-              <option value="Peso máximo">Peso máximo</option>
+            <select id="metrica" onchange="autocompletarUnidad()">
+              <option value="1RM">1RM</option>
+              <option value="3RM">3RM</option>
+              <option value="5RM">5RM</option>
+              <option value="10RM">10RM</option>
+              <option value="Max reps">Max reps</option>
               <option value="Volumen total">Volumen total</option>
               <option value="Distancia">Distancia</option>
               <option value="Duración">Duración</option>
-              <option value="Repeticiones">Repeticiones</option>
             </select>
           </div>
           <div>
             <label for="valor">Valor</label>
-            <input id="valor" type="number" step="any" min="0" required placeholder="Ej. 80" />
+            <input id="valor" type="number" step="any" min="0" required placeholder="Ej. 100 o 12" />
           </div>
           <div>
             <label for="unidad">Unidad</label>
-            <input id="unidad" type="text" required value="kg" placeholder="kg, km, min, reps..." />
+            <input id="unidad" type="text" required value="kg" placeholder="kg, reps, km, min..." />
           </div>
           <div class="form-full">
             <label for="notas">Notas (opcional)</label>
-            <textarea id="notas" rows="2" placeholder="Series, repeticiones, sensaciones..."></textarea>
+            <textarea id="notas" rows="2" placeholder="Sensaciones, carga extra, observaciones..."></textarea>
           </div>
           <div class="form-full">
             <button type="submit" class="primary">Guardar en el diario</button>
@@ -298,11 +325,14 @@
           <div>
             <label for="filtroMetrica">Métrica a graficar</label>
             <select id="filtroMetrica" onchange="actualizarVista()">
-              <option value="Peso máximo">Peso máximo</option>
+              <option value="1RM">1RM</option>
+              <option value="3RM">3RM</option>
+              <option value="5RM">5RM</option>
+              <option value="10RM">10RM</option>
+              <option value="Max reps">Max reps</option>
               <option value="Volumen total">Volumen total</option>
               <option value="Distancia">Distancia</option>
               <option value="Duración">Duración</option>
-              <option value="Repeticiones">Repeticiones</option>
             </select>
           </div>
           <div>
@@ -323,14 +353,28 @@
       </div>
     </section>
 
-    <!-- PESTAÑA 2: RÉCORDS DE TODOS LOS TIEMPOS -->
+    <!-- PESTAÑA 2: RÉCORDS TIPO EXCEL -->
     <section id="panelRecords" class="tab-panel">
       <div class="card">
-        <h2>Récords de todos los tiempos por ejercicio</h2>
+        <h2>Récords de todos los tiempos</h2>
         <p style="margin-top:-0.5rem; margin-bottom:1rem; color:var(--muted); font-size:0.9rem;">
-          Se calcula automáticamente el valor más alto registrado en cada ejercicio.
+          Cuadrícula con tus ejercicios y métricas (1RM, 3RM, 5RM, 10RM y Max reps). Se rellena al guardar registros.
         </p>
-        <div id="contenedorRecords" class="records-grid"></div>
+        <div class="table-wrap">
+          <table class="excel-table" aria-label="Tabla de récords por ejercicio">
+            <thead>
+              <tr>
+                <th>Ejercicio</th>
+                <th>1RM</th>
+                <th>3RM</th>
+                <th>5RM</th>
+                <th>10RM</th>
+                <th>Max reps</th>
+              </tr>
+            </thead>
+            <tbody id="cuerpoRecordsExcel"></tbody>
+          </table>
+        </div>
       </div>
     </section>
   </div>
@@ -338,7 +382,25 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const STORAGE_KEY = "diario_entrenamientos_v2";
+    const STORAGE_KEY = "diario_entrenamientos_v3";
+    const EJERCICIOS_BASE = [
+      "Sentadilla trasera",
+      "Sentadilla frontal",
+      "Sentadilla overhead",
+      "Sentadilla búlgara",
+      "Media sentadilla",
+      "Cuarto de sentadilla",
+      "Peso muerto",
+      "Peso muerto rumano",
+      "Peso muerto rumano unilateral",
+      "Peso muerto hexagonal",
+      "Empuje de cadera",
+      "Elevaciones de gemelos",
+      "Elevación de gemelo unilateral",
+      "Dips",
+      "Dominadas"
+    ];
+    const METRICAS_RECORD = ["1RM", "3RM", "5RM", "10RM", "Max reps"];
     let grafico = null;
 
     function obtenerRegistros() {
@@ -374,45 +436,76 @@
       }
     }
 
+    function manejarCambioEjercicio() {
+      const sel = document.getElementById("ejercicioSelect").value;
+      const wrapCustom = document.getElementById("wrapEjercicioCustom");
+      const inputCustom = document.getElementById("ejercicioCustom");
+      const esCustom = sel === "__CUSTOM__";
+      wrapCustom.style.display = esCustom ? "block" : "none";
+      inputCustom.required = esCustom;
+    }
+
+    function obtenerNombreEjercicioFormulario() {
+      const sel = document.getElementById("ejercicioSelect").value;
+      if (sel === "__CUSTOM__") {
+        return document.getElementById("ejercicioCustom").value.trim();
+      }
+      return sel.trim();
+    }
+
     function autocompletarUnidad() {
       const metrica = document.getElementById("metrica").value;
       const unidadInput = document.getElementById("unidad");
-      const mapa = {
-        "Peso máximo": "kg",
-        "Volumen total": "kg",
-        "Distancia": "km",
-        "Duración": "min",
-        "Repeticiones": "reps"
-      };
-      if (mapa[metrica]) {
-        unidadInput.value = mapa[metrica];
+      if (metrica === "Max reps") {
+        unidadInput.value = "reps";
+      } else if (metrica === "Distancia") {
+        unidadInput.value = "km";
+      } else if (metrica === "Duración") {
+        unidadInput.value = "min";
+      } else {
+        unidadInput.value = "kg";
       }
     }
 
-    document.getElementById("metrica").addEventListener("change", autocompletarUnidad);
+    function construirMatrizRecords(registros) {
+      const matriz = {};
 
-    function calcularRecords(registros) {
-      const mejoresPorEjercicio = {};
+      for (const ej of EJERCICIOS_BASE) {
+        matriz[ej.toLowerCase()] = {
+          ejercicio: ej,
+          celdas: {}
+        };
+      }
+
       for (const r of registros) {
-        const clave = r.ejercicio.trim().toLowerCase();
-        const actual = mejoresPorEjercicio[clave];
-        if (!actual || r.valor > actual.valor) {
-          mejoresPorEjercicio[clave] = {
-            ejercicio: r.ejercicio.trim(),
-            valor: r.valor,
-            unidad: r.unidad,
-            metrica: r.metrica,
-            fecha: r.fecha
+        const ejLimpio = r.ejercicio.trim();
+        const claveEj = ejLimpio.toLowerCase();
+        if (!matriz[claveEj]) {
+          matriz[claveEj] = {
+            ejercicio: ejLimpio,
+            celdas: {}
           };
         }
+
+        if (METRICAS_RECORD.includes(r.metrica)) {
+          const actual = matriz[claveEj].celdas[r.metrica];
+          if (!actual || r.valor > actual.valor) {
+            matriz[claveEj].celdas[r.metrica] = {
+              valor: r.valor,
+              unidad: r.unidad,
+              fecha: r.fecha
+            };
+          }
+        }
       }
-      return Object.values(mejoresPorEjercicio).sort((a, b) => b.valor - a.valor);
+
+      return Object.values(matriz);
     }
 
     function guardarRegistro(e) {
       e.preventDefault();
       const fecha = document.getElementById("fecha").value;
-      const ejercicio = document.getElementById("ejercicio").value.trim();
+      const ejercicio = obtenerNombreEjercicioFormulario();
       const metrica = document.getElementById("metrica").value;
       const valor = parseFloat(document.getElementById("valor").value);
       const unidad = document.getElementById("unidad").value.trim() || "";
@@ -421,12 +514,11 @@
       if (!fecha || !ejercicio || Number.isNaN(valor)) return;
 
       const registros = obtenerRegistros();
-      const recordsPrevios = calcularRecords(registros);
-      const recordAnterior = recordsPrevios.find(
-        x => x.ejercicio.toLowerCase() === ejercicio.toLowerCase()
-      );
+      const matrizPrevia = construirMatrizRecords(registros);
+      const filaPrevia = matrizPrevia.find(x => x.ejercicio.toLowerCase() === ejercicio.toLowerCase());
+      const recordPrevio = filaPrevia?.celdas?.[metrica];
 
-      const nuevo = {
+      registros.push({
         id: Date.now().toString(),
         fecha,
         ejercicio,
@@ -434,19 +526,20 @@
         valor,
         unidad,
         notas
-      };
-
-      registros.push(nuevo);
+      });
       guardarRegistros(registros);
 
       document.getElementById("filtroMetrica").value = metrica;
       document.getElementById("valor").value = "";
       document.getElementById("notas").value = "";
+      if (document.getElementById("ejercicioSelect").value === "__CUSTOM__") {
+        document.getElementById("ejercicioCustom").value = "";
+      }
 
       actualizarVista();
 
-      if (!recordAnterior || valor > recordAnterior.valor) {
-        mostrarAviso(`¡Nuevo récord en ${ejercicio}: ${valor} ${unidad}!`);
+      if (METRICAS_RECORD.includes(metrica) && (!recordPrevio || valor > recordPrevio.valor)) {
+        mostrarAviso(`¡Nuevo récord en ${ejercicio} (${metrica}): ${valor} ${unidad}!`);
       } else {
         mostrarAviso("Entrenamiento guardado en el diario.");
       }
@@ -461,24 +554,20 @@
 
     function actualizarFiltrosEjercicios(registros) {
       const selectFiltro = document.getElementById("filtroEjercicio");
-      const datalist = document.getElementById("sugerenciasEjercicios");
       const valorActual = selectFiltro.value;
 
-      const unicos = [...new Set(registros.map(r => r.ejercicio.trim()))].sort((a, b) =>
-        a.localeCompare(b, "es")
-      );
+      const extras = registros
+        .map(r => r.ejercicio.trim())
+        .filter(ej => !EJERCICIOS_BASE.some(base => base.toLowerCase() === ej.toLowerCase()));
+
+      const todos = [...EJERCICIOS_BASE, ...new Set(extras)];
 
       selectFiltro.innerHTML = '<option value="__ALL__">Todos los ejercicios</option>';
-      datalist.innerHTML = "";
-
-      for (const ej of unicos) {
+      for (const ej of todos) {
         const opt = document.createElement("option");
         opt.value = ej;
+        opt.textContent = ej;
         selectFiltro.appendChild(opt);
-
-        const dlOpt = document.createElement("option");
-        dlOpt.value = ej;
-        datalist.appendChild(dlOpt);
       }
 
       if ([...selectFiltro.options].some(o => o.value === valorActual)) {
@@ -494,7 +583,11 @@
 
       const filtrados = registros
         .filter(r => r.metrica === metricaElegida)
-        .filter(r => ejercicioElegido === "__ALL__" || r.ejercicio.trim() === ejercicioElegido)
+        .filter(
+          r =>
+            ejercicioElegido === "__ALL__" ||
+            r.ejercicio.trim().toLowerCase() === ejercicioElegido.toLowerCase()
+        )
         .sort((a, b) => a.fecha.localeCompare(b.fecha));
 
       const labels = filtrados.map(r =>
@@ -551,12 +644,15 @@
         return;
       }
 
-      const ordenados = [...registros].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
+      const ordenados = [...registros].sort(
+        (a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id)
+      );
+
       contenedor.innerHTML = ordenados
         .map(
           r => `
           <div class="entry-item">
-            <div class="entry-main">
+            <div>
               <strong>${escaparHTML(r.ejercicio)}</strong>
               <span class="badge">${escaparHTML(r.metrica)}: ${r.valor} ${escaparHTML(r.unidad)}</span>
               <div class="entry-meta">Fecha: ${escaparHTML(r.fecha)}</div>
@@ -570,24 +666,28 @@
     }
 
     function renderRecords() {
-      const contenedor = document.getElementById("contenedorRecords");
-      const records = calcularRecords(obtenerRegistros());
+      const tbody = document.getElementById("cuerpoRecordsExcel");
+      if (!tbody) return;
 
-      if (records.length === 0) {
-        contenedor.innerHTML = '<p class="empty">Registra entrenamientos en el diario para ver tus récords históricos.</p>';
-        return;
-      }
+      const filas = construirMatrizRecords(obtenerRegistros());
 
-      contenedor.innerHTML = records
-        .map(
-          rec => `
-          <div class="record-card">
-            <div class="record-exercise">${escaparHTML(rec.ejercicio)}</div>
-            <div class="record-value">${rec.valor} ${escaparHTML(rec.unidad)}</div>
-            <div class="record-sub">${escaparHTML(rec.metrica)} · Logrado el ${escaparHTML(rec.fecha)}</div>
-          </div>
-        `
-        )
+      tbody.innerHTML = filas
+        .map(fila => {
+          const celdasHTML = METRICAS_RECORD.map(col => {
+            const dato = fila.celdas[col];
+            if (!dato) {
+              return `<td class="cell-empty">—</td>`;
+            }
+            return `<td class="cell-record" title="Fecha: ${escaparHTML(dato.fecha)}">${dato.valor} ${escaparHTML(dato.unidad)}</td>`;
+          }).join("");
+
+          return `
+            <tr>
+              <td><strong>${escaparHTML(fila.ejercicio)}</strong></td>
+              ${celdasHTML}
+            </tr>
+          `;
+        })
         .join("");
     }
 
@@ -599,8 +699,8 @@
       renderRecords();
     }
 
-    // Fecha de hoy por defecto
     document.getElementById("fecha").value = new Date().toISOString().slice(0, 10);
+    autocompletarUnidad();
     actualizarVista();
   </script>
 </body>
